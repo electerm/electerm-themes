@@ -2,7 +2,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const { test } = require('node:test')
 const path = require('node:path')
-const { build, readThemeFiles } = require('../build/build.js')
+const { build, readThemeFiles, tagThemes } = require('../build/build.js')
 
 test("includes dicker's hackdio in the theme inputs", () => {
   const themeDir = path.resolve(__dirname, '../themes')
@@ -10,7 +10,7 @@ test("includes dicker's hackdio in the theme inputs", () => {
   const themePath = path.resolve(themeDir, 'dickers-hackdio.txt')
   const theme = fs.readFileSync(themePath, 'utf8')
   const values = Object.fromEntries(
-    theme.trim().split('\n').map(line => line.split('='))
+    theme.trim().split(/\r?\n/).map(line => line.split('='))
   )
 
   assert.ok(themes.some(item => item === theme))
@@ -52,17 +52,40 @@ test("includes dicker's hackdio in the theme inputs", () => {
   })
 })
 
-test("builds dicker's hackdio into the published outputs", () => {
-  const generatedThemes = build()
-  const theme = generatedThemes.find(item => {
-    return item.startsWith("themeName=dicker's hackdio\n")
-  })
-  const distFolder = path.resolve(__dirname, '../dist')
+test('publishes the same tagged themes in CommonJS and ESM and preserves raw files', async () => {
+  const themes = build()
+  assert.deepEqual(require('../dist/index.js'), themes)
+  assert.deepEqual((await import('../dist/index.mjs')).default, themes)
 
-  assert.ok(theme)
-  assert.ok(require('../dist/index.js').some(item => item === theme))
-  assert.equal(
-    fs.readFileSync(path.resolve(distFolder, 'themes/dickers-hackdio.txt'), 'utf8'),
-    theme
-  )
+  const inputs = readThemeFiles(path.resolve(__dirname, '../themes'))
+  assert.deepEqual(themes.map(theme => theme.text), inputs)
+  assert.deepEqual(readThemeFiles(path.resolve(__dirname, '../dist/themes')), inputs)
+  const catalog = require('../theme-tags.json')
+  for (const { name, text, tags } of themes) {
+    assert.ok(text.split(/\r?\n/).includes('themeName=' + name))
+    assert.deepEqual(tags, catalog[name])
+    assert.ok(tags.length > 0 && tags.length <= 3)
+    assert.equal(new Set(tags).size, tags.length)
+  }
+  const byName = new Map(themes.map(theme => [theme.name, theme.tags]))
+  assert.ok(byName.get("dicker's hackdio").includes('dark'))
+  assert.ok(byName.get('IR_Black').includes('networking'))
+  assert.ok(byName.get('Dracula').includes('linux'))
+  assert.ok(byName.get('Ayu Mirage').includes('development'))
+  assert.ok(byName.get('Piatto Light').includes('light'))
+})
+
+test('rejects missing, invalid, duplicate or stale theme metadata', () => {
+  const texts = ['themeName=Example\n']
+  const invalidTags = [
+    undefined, 'dark', [], ['cool'], ['dark', 'unknown'], ['dark', 'dark'],
+    ['dark', 'light'], ['dark', 'cool', 'linux', 'development']
+  ]
+  for (const tags of invalidTags) {
+    assert.throws(() => tagThemes(texts, { Example: tags }), /tags for Example/)
+  }
+  const catalog = { Example: ['light'] }
+  assert.throws(() => tagThemes([''], catalog), /themeName/)
+  assert.throws(() => tagThemes([...texts, ...texts], catalog), /duplicate/)
+  assert.throws(() => tagThemes([], catalog), /unknown theme/)
 })

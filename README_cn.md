@@ -18,28 +18,33 @@ npm install @electerm/electerm-themes
 
 ```js
 const themes = require('@electerm/electerm-themes')
-// 或
-import themes from '@electerm/electerm-themes/dist/index.mjs'
+// ESM: import themes from '@electerm/electerm-themes/dist/index.mjs'
 
-// themes 为主题文件内容字符串数组，
-// 每个主题为 `key=value` 列表，例如：
-// themeName=3024 Day
-// main=#ededed
-// ...
+const networkThemes = themes.filter(theme => theme.tags.includes('networking'))
+const dracula = themes.find(theme => theme.name === 'Dracula')
+// dracula.tags 为 ['dark', 'high-contrast', 'linux']
 ```
+
+**从 1.x 迁移**　2.x 数组中的每一项都是 `{ name, text, tags }` 对象。原有的主题解析函数可直接接收 `theme.text`，也可以用 `themes.map(theme => theme.text)` 还原字符串数组。
+
+每个主题有 1 到 3 个不重复的标签。可用 `dark` 或 `light` 筛选背景明暗。风格标签包括 `warm`、`cool`、`neutral`、`pastel`、`retro`、`neon` 和 `high-contrast`。精选场景标签 `networking`、`linux` 和 `development` 分别适合网络设备控制台、Linux 运维和编程。
 
 也可以直接从 `dist/themes/*.txt` 复制单个主题文件到 electerm 中使用，或在 [theme.electerm.org](https://theme.electerm.org) 在线预览/编辑。
 
 ## 开发
 
-在 `./themes` 下新增或修改主题文件（`*.txt`，每行 `key=value`，必须包含 `themeName`），然后执行：
+在 `themes/*.txt` 中每行写入一个 `key=value`，并在 `theme-tags.json` 中以唯一的 `themeName` 为键填写标签。`dark` 和 `light` 必须二选一。只有当前景色与背景色的对比度至少达到 12:1，且红、绿、黄、蓝、品红、青六种标准 ANSI 颜色与背景色的对比度均达到 4.5:1 时，才使用 `high-contrast`。
 
 ```
 npm run build
 npm test
 ```
 
-构建会读取 `./themes` 下的所有文件，生成 `dist/index.js`、`dist/index.mjs`，并把 txt 文件复制到 `dist/themes`。
+构建会校验标签，生成 `dist/index.js` 和 `dist/index.mjs`，并将原始文本文件复制到 `dist/themes`。
+
+## 发布
+
+在 npm 可信发布设置中指定 GitHub 仓库 `electerm/electerm-themes` 和工作流文件 `npm-publish.yml`。同步更新包和锁文件的版本号后，`main` 分支测试通过时会自动发布尚未发布的版本。提交信息中加入 `[skip npm]` 可跳过发布，也可在 `main` 分支手动运行工作流重试。
 
 ## 关于 electerm
 
