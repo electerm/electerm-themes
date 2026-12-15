@@ -1,12 +1,12 @@
 {
   "name": "@electerm/electerm-themes",
-  "version": "1.0.2",
+  "version": "2.0.0",
   "description": "electerm themes vendored from iTerm2-Color-Schemes",
   "main": "dist/index.js",
   "scripts": {
     "build": "node ./build/build.js",
     "test": "node --test test/build.test.js",
-    "prepublish": "npm run build",
+    "prepack": "npm run build",
     "pub": "npm publish --access public"
   },
   "license": "MIT",

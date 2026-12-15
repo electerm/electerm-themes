@@ -18,28 +18,33 @@ npm install @electerm/electerm-themes
 
 ```js
 const themes = require('@electerm/electerm-themes')
-// or
-import themes from '@electerm/electerm-themes/dist/index.mjs'
+// ESM: import themes from '@electerm/electerm-themes/dist/index.mjs'
 
-// themes is an array of theme file contents (string),
-// each theme is a `key=value` list, eg:
-// themeName=3024 Day
-// main=#ededed
-// ...
+const networkThemes = themes.filter(theme => theme.tags.includes('networking'))
+const dracula = themes.find(theme => theme.name === 'Dracula')
+// dracula.tags is ['dark', 'high-contrast', 'linux']
 ```
+
+**Migrating from 1.x** — Each entry in 2.x is a `{ name, text, tags }` object. Pass `theme.text` to an existing theme parser or use `themes.map(theme => theme.text)` to get the original string array.
+
+Each theme has one to three unique tags. Use `dark` or `light` to filter by background. Style tags include `warm`, `cool`, `neutral`, `pastel`, `retro`, `neon` and `high-contrast`. The curated `networking`, `linux` and `development` tags suggest themes for device consoles, Linux administration and coding.
 
 You can also copy single theme files from `dist/themes/*.txt` and load them in electerm directly, or preview/edit them at [theme.electerm.org](https://theme.electerm.org).
 
 ## Development
 
-Add or edit theme files in `./themes` (`*.txt`, `key=value` per line, must include `themeName`), then:
+Add or edit `themes/*.txt` with one `key=value` per line and a unique `themeName`. Use that exact name as the key in `theme-tags.json`. Include exactly one of `dark` and `light`. Reserve `high-contrast` for palettes where the foreground has at least 12:1 contrast against the background and the six standard ANSI colors (red, green, yellow, blue, magenta, cyan) each have at least 4.5:1.
 
 ```
 npm run build
 npm test
 ```
 
-The build reads every file in `./themes` into `dist/index.js`, `dist/index.mjs` and copies the txt files to `dist/themes`.
+The build validates the catalog, generates `dist/index.js` and `dist/index.mjs`, and copies the original text files to `dist/themes`.
+
+## Publishing
+
+Configure npm trusted publishing for `electerm/electerm-themes` with the GitHub Actions workflow `npm-publish.yml`. Bump the package and lockfile versions together. After tests pass on `main`, the workflow publishes an unpublished version. Include `[skip npm]` in the commit message to skip publishing, or run the workflow manually on `main` to retry.
 
 ## About electerm
 

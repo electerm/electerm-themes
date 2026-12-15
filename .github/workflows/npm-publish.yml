@@ -1,0 +1,61 @@
+name: Publish to npm
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    outputs:
+      publish: ${{ steps.version.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org/
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+      - name: Check whether this version is already published
+        id: version
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[skip npm]')
+        shell: bash
+        run: |
+          # A registry failure must stop the job, not trigger a release.
+          npm view "$(node -p "require('./package.json').name")" versions --json |
+            node -e '
+              const { version } = require("./package.json")
+              const versions = JSON.parse(require("node:fs").readFileSync(0, "utf8"))
+              console.log("publish=" + !versions.includes(version))
+            ' >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: check
+    if: needs.check.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org/
+          cache: npm
+      - run: npm ci --ignore-scripts
+      # The prepack hook builds dist from the same commit tested above.
+      - run: npm publish --access public --provenance
